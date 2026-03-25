@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>React 16 → 19 at Scale: Zero-Downtime Migration Playbook — Balachandraiah Gajwala</title>
+<meta name="description" content="A step-by-step guide to upgrading React at scale — codemods, Server Components adoption, and how we kept 100% uptime throughout."/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#050810;--bg2:#080d1a;--card:#0d1425;--accent:#6c63ff;--accent2:#00d4ff;--accent3:#ff6b9d;--gold:#ffd700;--text:#e8eaf6;--muted:#8892b0;--border:rgba(108,99,255,.18)}
+*{margin:0;padding:0;box-sizing:border-box}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--gold);border-radius:4px}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:16px 60px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(20px);background:rgba(5,8,16,.92);border-bottom:1px solid var(--border)}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-decoration:none}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-back{display:flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:.82rem;font-weight:500;transition:.2s;padding:7px 14px;border:1px solid var(--border);border-radius:8px}
+.nav-back:hover{color:var(--text);border-color:var(--gold)}
+.nav-tag{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--gold);letter-spacing:1px;padding:5px 12px;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.2);border-radius:6px}
+.hero{padding:110px 60px 50px;position:relative;overflow:hidden;border-bottom:1px solid var(--border)}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 70% 80% at 50% 40%,rgba(255,215,0,.07),transparent 70%)}
+.hero-inner{position:relative;z-index:1;max-width:820px;margin:0 auto}
+.cat-row{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+.cat-badge{padding:5px 14px;border-radius:20px;font-size:.72rem;font-weight:600;font-family:'JetBrains Mono',monospace;background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.3);color:var(--gold)}
+.meta-dot{color:var(--border)}.meta-txt{font-size:.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+h1{font-family:'Syne',sans-serif;font-size:clamp(1.9rem,4.5vw,3rem);font-weight:800;letter-spacing:-1.5px;line-height:1.08;margin-bottom:18px}
+.hero-desc{font-size:1rem;color:var(--muted);line-height:1.85;margin-bottom:26px;max-width:700px}
+.author-card{display:inline-flex;align-items:center;gap:14px;padding:14px 20px;background:rgba(255,215,0,.04);border:1px solid var(--border);border-radius:12px}
+.author-av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.88rem;flex-shrink:0}
+.author-name{font-weight:600;font-size:.88rem}.author-role{font-size:.72rem;color:var(--muted)}
+.article-wrap{max-width:820px;margin:0 auto;padding:52px 60px 80px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 40px}
+.mc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;text-align:center}
+.mc-num{font-family:'Syne',sans-serif;font-size:1.9rem;font-weight:800;background:linear-gradient(135deg,var(--gold),#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.mc-label{font-size:.72rem;color:var(--muted);margin-top:4px}
+h2{font-family:'Syne',sans-serif;font-size:1.55rem;font-weight:700;letter-spacing:-.5px;margin:44px 0 14px;color:var(--text);padding-bottom:10px;border-bottom:1px solid var(--border)}
+h3{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin:28px 0 10px;color:var(--gold)}
+p{color:var(--muted);line-height:1.95;margin-bottom:18px;font-size:.95rem}
+strong{color:var(--text);font-weight:600}
+ul,ol{padding-left:0;margin-bottom:20px;list-style:none}
+ul li,ol li{color:var(--muted);font-size:.92rem;line-height:1.85;padding:7px 0 7px 22px;position:relative;border-bottom:1px solid rgba(255,255,255,.03)}
+ul li::before{content:'▸';position:absolute;left:0;color:var(--gold);font-size:.72rem;top:10px}
+ol{counter-reset:oc}ol li{counter-increment:oc}
+ol li::before{content:counter(oc)'.';position:absolute;left:0;color:var(--gold);font-size:.78rem;font-family:'JetBrains Mono',monospace;font-weight:600;top:9px}
+.callout{padding:18px 22px;border-radius:12px;margin:24px 0;border-left:3px solid var(--gold);background:rgba(255,215,0,.06);font-size:.9rem;line-height:1.85;color:var(--text)}
+.callout.success{border-color:#00ff88;background:rgba(0,255,136,.06)}
+.callout.warning{border-color:var(--accent3);background:rgba(255,107,157,.06)}
+.callout.info{border-color:var(--accent2);background:rgba(0,212,255,.06)}
+pre{background:#070c18;border:1px solid var(--border);border-radius:12px;padding:22px;margin:20px 0;overflow-x:auto;font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.9}
+code{color:#abb2bf}
+.kw{color:#c678dd}.fn{color:#61afef}.str{color:#98c379}.cm{color:#5c6773;font-style:italic}.num{color:#d19a66}.tag{color:#e06c75}.prop{color:#e5c07b}
+.step-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin:16px 0;position:relative;overflow:hidden}
+.step-card::before{content:'';position:absolute;top:0;left:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--gold),var(--accent))}
+.step-num{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:5px}
+.step-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.98rem;margin-bottom:8px;color:var(--text)}
+.step-desc{font-size:.84rem;color:var(--muted);line-height:1.75}
+.before-after{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.ba-card{border-radius:10px;padding:14px 16px}
+.ba-before{background:rgba(255,107,157,.06);border:1px solid rgba(255,107,157,.2)}
+.ba-after{background:rgba(0,255,136,.06);border:1px solid rgba(0,255,136,.2)}
+.ba-label{font-size:.68rem;font-family:'JetBrains Mono',monospace;margin-bottom:8px;font-weight:600}
+.ba-before .ba-label{color:var(--accent3)}
+.ba-after .ba-label{color:#00ff88}
+.ba-val{font-size:.88rem;color:var(--text);font-weight:600}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:40px 0}
+.tags-row{display:flex;gap:8px;flex-wrap:wrap;margin:32px 0 0}
+.art-tag{padding:5px 14px;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.2);border-radius:6px;font-size:.73rem;font-family:'JetBrains Mono',monospace;color:var(--gold)}
+.related{background:var(--bg2);border-top:1px solid var(--border);padding:50px 60px}
+.related-inner{max-width:820px;margin:0 auto}
+.related-title{font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:700;margin-bottom:22px}
+.related-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rel-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;transition:.3s;text-decoration:none;display:flex;gap:14px;align-items:center;color:inherit}
+.rel-card:hover{border-color:var(--gold);transform:translateX(4px)}
+.rel-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.15)}
+.rel-card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;margin-bottom:3px;line-height:1.3}
+.rel-card-meta{font-size:.7rem;color:var(--muted);font-family:'JetBrains Mono',monospace}
+footer{background:var(--bg2);border-top:1px solid var(--border);padding:28px 60px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.footer-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.footer-copy{font-size:.75rem;color:var(--muted)}
+.footer-link{color:var(--gold);text-decoration:none;font-size:.8rem;font-weight:500}
+.footer-link:hover{text-decoration:underline}
+.progress-bar{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--gold),var(--accent));z-index:200;transition:width .1s}
+@media(max-width:768px){nav{padding:14px 20px}.hero,.article-wrap,.related{padding-left:20px;padding-right:20px}.metrics{grid-template-columns:1fr 1fr}.related-grid,.before-after{grid-template-columns:1fr}footer{padding:22px 20px}}
+</style>
+</head>
+<body>
+<div class="progress-bar" id="progress"></div>
+<nav>
+  <a href="https://bgajwala.in" class="logo">Bala.Dev</a>
+  <div class="nav-right">
+    <span class="nav-tag">// React Modernization</span>
+    <a href="https://bgajwala.in" class="nav-back">← Portfolio</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="cat-row">
+      <span class="cat-badge">React Modernization</span>
+      <span class="meta-dot">·</span><span class="meta-txt">Dec 2025</span>
+      <span class="meta-dot">·</span><span class="meta-txt">17 min read</span>
+      <span class="meta-dot">·</span><span class="meta-txt">9.1K reads</span>
+    </div>
+    <h1>React 16 → 19 at Scale:<br>Zero-Downtime Migration Playbook</h1>
+    <p class="hero-desc">A step-by-step guide to upgrading React across a 380-component codebase serving 40M+ users — codemods, Server Components adoption, and how we kept 100% uptime throughout every stage.</p>
+    <div class="author-card">
+      <div class="author-av">BG</div>
+      <div>
+        <div class="author-name">Balachandraiah Gajwala</div>
+        <div class="author-role">Senior Software Engineer (SDE3) · Intuit, Bengaluru</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="article-wrap">
+  <div class="metrics">
+    <div class="mc"><div class="mc-num">40M+</div><div class="mc-label">Users, zero downtime</div></div>
+    <div class="mc"><div class="mc-num">~55%</div><div class="mc-label">Client JS reduced</div></div>
+    <div class="mc"><div class="mc-num">3 mo</div><div class="mc-label">Full migration time</div></div>
+  </div>
+
+  <h2>Why We Had to Upgrade</h2>
+  <p>In late 2024 our QuickBooks web app was running React 16 — the same version we shipped in 2019. With React 19's <strong>new Compiler, Server Components, and Actions</strong> dramatically reducing client-side JavaScript and eliminating manual memoization, the performance gains were too significant to ignore for a platform serving 40M+ users.</p>
+  <div class="callout info">React 19 isn't just a version bump. The new React Compiler eliminates virtually all manual memoization (<code>useMemo</code>, <code>useCallback</code>) and Server Components can reduce your client bundle by 40–60% on data-heavy pages.</div>
+
+  <h2>The Migration Roadmap</h2>
+  <p>Going directly from React 16 to 19 is a recipe for disaster. We staged it across 4 hops — each small, testable, and independently deployable.</p>
+
+  <div class="step-card">
+    <div class="step-num">Step 01</div>
+    <div class="step-title">React 16 → 17 (Week 1)</div>
+    <div class="step-desc">Zero breaking changes for our codebase. Mostly a no-op. Just run the codemod and verify tests pass. This is your free confidence boost.</div>
+  </div>
+  <div class="step-card">
+    <div class="step-num">Step 02</div>
+    <div class="step-title">React 17 → 18: New Root API (Week 2–3)</div>
+    <div class="step-desc">The first real code change — migrate from <code>ReactDOM.render()</code> to <code>createRoot()</code>. Also adopt Concurrent Features carefully. Took us 2 weeks due to 380+ component audit.</div>
+  </div>
+  <div class="step-card">
+    <div class="step-num">Step 03</div>
+    <div class="step-title">Eliminate All Class Components (Weeks 4–7)</div>
+    <div class="step-desc">47 class components converted to function components. Tackled simplest first, most complex (those using <code>getSnapshotBeforeUpdate</code>) last. React Compiler requires function components.</div>
+  </div>
+  <div class="step-card">
+    <div class="step-num">Step 04</div>
+    <div class="step-title">React 18 → 19: Compiler + Server Components (Weeks 8–12)</div>
+    <div class="step-desc">Adopted the React Compiler (removed 847 useMemo + 312 useCallback calls). Incrementally moved data-fetching components to Server Components using the leaf-first strategy.</div>
+  </div>
+
+  <h2>The Root API Change (React 18)</h2>
+  <pre><code><span class="cm">// ❌ Before — React 16 (deprecated)</span>
+<span class="kw">import</span> ReactDOM <span class="kw">from</span> <span class="str">'react-dom'</span>;
+ReactDOM.<span class="fn">render</span>(&lt;<span class="tag">App</span> /&gt;, document.<span class="fn">getElementById</span>(<span class="str">'root'</span>));
+
+<span class="cm">// ✅ After — React 18+ (createRoot)</span>
+<span class="kw">import</span> { createRoot } <span class="kw">from</span> <span class="str">'react-dom/client'</span>;
+<span class="kw">const</span> root = <span class="fn">createRoot</span>(document.<span class="fn">getElementById</span>(<span class="str">'root'</span>)!);
+root.<span class="fn">render</span>(&lt;<span class="tag">App</span> /&gt;);</code></pre>
+
+  <h2>Running the Codemods</h2>
+  <p>Before manually touching any file, run the official React codemods. They handle ~80% of mechanical changes automatically — prop-types removal, ref forwarding updates, defaultProps deprecations.</p>
+  <pre><code><span class="cm"># React 19 official codemod suite — run this first!</span>
+npx codemod@latest react/19/migration-recipe
+
+<span class="cm"># Individual transforms we ran</span>
+npx codemod react/prop-types-typescript   <span class="cm"># removes PropTypes</span>
+npx codemod react/replace-string-ref      <span class="cm"># string refs → useRef</span>
+npx codemod react/replace-act-import      <span class="cm"># test helper updates</span>
+npx codemod react/replace-default-export  <span class="cm"># named exports</span></code></pre>
+  <div class="callout warning">Always run codemods on a fresh git branch and review every single diff. They're good but not perfect — especially around complex ref patterns and legacy lifecycle methods.</div>
+
+  <h2>Server Components: The Leaf-First Strategy</h2>
+  <p>We used the <strong>leaf-first strategy</strong> — start with the outermost data-fetching components (dashboard summaries, report headers) and convert them first. Highest impact on bundle size, lowest risk to interactivity.</p>
+  <pre><code><span class="cm">// ✅ Server Component — zero client JS, direct data access</span>
+<span class="kw">async function</span> <span class="fn">DashboardSummary</span>() {
+  <span class="cm">// Direct DB call — no useEffect, no loading spinner</span>
+  <span class="kw">const</span> data = <span class="kw">await</span> <span class="fn">fetchQuarterlyMetrics</span>();
+  <span class="kw">return</span> &lt;<span class="tag">SummaryCard</span> metrics={data} /&gt;;
+}
+
+<span class="cm">// ✅ Client Component — only where interactivity is needed</span>
+<span class="str">'use client'</span>;
+<span class="kw">function</span> <span class="fn">FilterBar</span>({ onFilter }: Props) {
+  <span class="kw">const</span> [active, setActive] = <span class="fn">useState</span>(<span class="str">'all'</span>);
+  <span class="kw">return</span> (
+    &lt;<span class="tag">div</span>&gt;
+      {[<span class="str">'all'</span>, <span class="str">'paid'</span>, <span class="str">'pending'</span>].<span class="fn">map</span>(f => (
+        &lt;<span class="tag">button</span> key={f} onClick={() => { <span class="fn">setActive</span>(f); <span class="fn">onFilter</span>(f); }}&gt;
+          {f}
+        &lt;/<span class="tag">button</span>&gt;
+      ))}
+    &lt;/<span class="tag">div</span>&gt;
+  );
+}</code></pre>
+
+  <h2>The React Compiler Win</h2>
+  <p>After enabling the React Compiler in React 19, we did a full codebase audit and removed every manual memoization wrapper that the compiler now handles automatically.</p>
+  <div class="before-after">
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ BEFORE</div>
+      <div class="ba-val">847 useMemo calls</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ AFTER</div>
+      <div class="ba-val">0 useMemo calls</div>
+    </div>
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ BEFORE</div>
+      <div class="ba-val">312 useCallback calls</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ AFTER</div>
+      <div class="ba-val">0 useCallback calls</div>
+    </div>
+    <div class="ba-card ba-before">
+      <div class="ba-label">❌ BEFORE</div>
+      <div class="ba-val">47 class components</div>
+    </div>
+    <div class="ba-card ba-after">
+      <div class="ba-label">✅ AFTER</div>
+      <div class="ba-val">0 class components</div>
+    </div>
+  </div>
+
+  <h2>The Deployment Strategy: Feature Flags</h2>
+  <p>We used <strong>feature flags</strong> to control the React 19 rollout across our 40M+ user base. Automated Playwright smoke tests ran after every percentage increase. Rollback was a single config change — no code deploy needed.</p>
+  <ol>
+    <li>5% of new users → 2 weeks monitoring → P99 latency stable ✅</li>
+    <li>20% of users → 1 week monitoring → error rate stable ✅</li>
+    <li>50% of users → 1 week monitoring → Core Web Vitals improved ✅</li>
+    <li>100% rollout → full migration complete ✅</li>
+  </ol>
+  <div class="callout success">The feature flag rollout strategy was the difference between a scary big-bang release and a boring, uneventful upgrade. <strong>Boring deployments are the best deployments.</strong></div>
+
+  <div class="divider"></div>
+  <div class="tags-row">
+    <span class="art-tag">React 19</span>
+    <span class="art-tag">Next.js 15</span>
+    <span class="art-tag">Server Components</span>
+    <span class="art-tag">React Compiler</span>
+    <span class="art-tag">TypeScript</span>
+    <span class="art-tag">Migration</span>
+    <span class="art-tag">Intuit</span>
+  </div>
+</div>
+
+<div class="related">
+  <div class="related-inner">
+    <div class="related-title">More from the Blog</div>
+    <div class="related-grid">
+      <a href="https://balachandraiahgajwala.github.io/blog-mcp-servers" class="rel-card">
+        <div class="rel-icon">🤖</div>
+        <div>
+          <div class="rel-card-title">Building Production MCP Servers: Lessons from Intuit</div>
+          <div class="rel-card-meta">Feb 2026 · 14 min read</div>
+        </div>
+      </a>
+      <a href="https://balachandraiahgajwala.github.io/blog-micro-frontends" class="rel-card">
+        <div class="rel-icon">🏗</div>
+        <div>
+          <div class="rel-card-title">Migrating to Micro-Frontends: The Intuit Experience</div>
+          <div class="rel-card-meta">Jan 2026 · 20 min read</div>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">Bala.Dev</div>
+  <div class="footer-copy">© 2026 Balachandraiah Gajwala</div>
+  <a href="https://bgajwala.in" class="footer-link">← Back to Portfolio</a>
+</footer>
+<script>
+  window.addEventListener('scroll', () => {
+    const el = document.getElementById('progress');
+    const doc = document.documentElement;
+    el.style.width = (doc.scrollTop / (doc.scrollHeight - doc.clientHeight) * 100) + '%';
+  });
+</script>
+</body>
+</html>
